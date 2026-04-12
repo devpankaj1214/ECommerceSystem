@@ -48,7 +48,7 @@ public class OrderControllerTests
 
         _mockUow.Setup(u => u.Orders).Returns(new Mock<IRepository<Order>>().Object);
         _mockUow.Setup(u => u.Products).Returns(new Mock<IProductRepository>().Object);
-        _mockUow.Setup(u => u.CartItems).Returns(new Mock<IRepository<CartItem>>().Object);
+        _mockUow.Setup(u => u.CartItems).Returns((ICartItemRepository)new Mock<IRepository<CartItem>>().Object);
     }
 
     [Fact]

@@ -38,7 +38,6 @@ public class OrderController : ControllerBase
     public async Task<ActionResult> Checkout(OrderCreateDto dto)
     {
         var userId = GetUserId();
-        var userEmail = User.FindFirstValue(ClaimTypes.Email);
         var cartItems = (await _unitOfWork.CartItems.FindAsync(c => c.UserId == userId)).ToList();
         
         if (!cartItems.Any()) return BadRequest("Cart is empty");
@@ -72,13 +71,6 @@ public class OrderController : ControllerBase
         }
 
         order.TotalAmount = totalAmount;
-
-        // Process Mock Payment
-        var paymentSuccess = await _paymentService.ProcessPaymentAsync(totalAmount, dto.PaymentMethod);
-        if (!paymentSuccess) return BadRequest("Payment failed. Please try again.");
-
-        order.Status = OrderStatus.Shipped; // Proceed with shipping after successful payment
-
         await _unitOfWork.Orders.AddAsync(order);
         
         // Clear Cart
@@ -89,10 +81,34 @@ public class OrderController : ControllerBase
 
         await _unitOfWork.CompleteAsync();
 
-        // Enqueue Background Task (Send Confirmation Email)
-        _backgroundJobClient.Enqueue(() => SendOrderConfirmationEmail(userEmail ?? "user@example.com", order.Id));
+        return Ok(new { Message = "Order created, pending payment. Please proceed to payment gateway.", OrderId = order.Id, TotalAmount = order.TotalAmount });
+    }
 
-        return Ok(new { Message = "Order placed successfully", OrderId = order.Id });
+    [HttpPost("process-payment")]
+    public async Task<ActionResult> ProcessPayment(PaymentProcessDto paymentDto)
+    {
+        var order = await _unitOfWork.Orders.GetByIdAsync(paymentDto.OrderId);
+        if (order == null) return NotFound("Order not found.");
+        
+        var userId = GetUserId();
+        if (order.UserId != userId) return Forbid();
+        
+        if (order.Status != OrderStatus.Pending) return BadRequest("Order is not in a payable state.");
+
+        var paymentSuccess = await _paymentService.ProcessPaymentAsync(order.TotalAmount, paymentDto.PaymentDetails);
+        if (!paymentSuccess) 
+        {
+            return BadRequest("Payment failed. Please try again with a valid payment method.");
+        }
+
+        order.Status = OrderStatus.Shipped; // Proceed with shipping after successful payment
+        _unitOfWork.Orders.Update(order);
+        await _unitOfWork.CompleteAsync();
+
+        var userEmail = User.FindFirstValue(ClaimTypes.Email);
+        _backgroundJobClient.Enqueue<IEmailService>(emailService => emailService.SendOrderConfirmationAsync(userEmail ?? "user@example.com", order.Id));
+
+        return Ok(new { Message = "Payment successful and order placed.", OrderId = order.Id });
     }
 
     [HttpGet("history")]
@@ -124,11 +140,5 @@ public class OrderController : ControllerBase
 
         _logger.LogInformation($"Order #{id} status updated to {status} by Admin.");
         return Ok(new { Message = "Order status updated successfully" });
-    }
-
-    [NonAction]
-    public void SendOrderConfirmationEmail(string email, int orderId)
-    {
-        _logger.LogInformation($"[Hangfire Job] Email sent to {email} for Order #{orderId}");
     }
 }

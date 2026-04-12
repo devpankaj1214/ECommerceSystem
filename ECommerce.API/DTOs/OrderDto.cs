@@ -25,3 +25,9 @@ public class OrderItemDto
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
 }
+
+public class PaymentProcessDto
+{
+    public int OrderId { get; set; }
+    public string PaymentDetails { get; set; } = string.Empty;
+}

@@ -1,3 +1,4 @@
+using Hangfire;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,11 +18,13 @@ public class AuthController : ControllerBase
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
+    private readonly IBackgroundJobClient _backgroundJobClient;
 
-    public AuthController(IUnitOfWork unitOfWork, ITokenService tokenService)
+    public AuthController(IUnitOfWork unitOfWork, ITokenService tokenService, IBackgroundJobClient backgroundJobClient)
     {
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
+        _backgroundJobClient = backgroundJobClient;
     }
 
     [HttpPost("register")]
@@ -40,6 +43,10 @@ public class AuthController : ControllerBase
 
         await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.CompleteAsync();
+
+        // Enqueue background email job
+        _backgroundJobClient.Enqueue<IEmailService>(emailService => emailService.SendWelcomeEmailAsync(user.Email, user.Name));
+
 
         return new AuthResponseDto
         {

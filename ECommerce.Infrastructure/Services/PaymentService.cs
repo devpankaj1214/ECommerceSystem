@@ -8,7 +8,6 @@ namespace ECommerce.Infrastructure.Services;
 public class PaymentService : IPaymentService
 {
     private readonly ILogger<PaymentService> _logger;
-    private readonly Random _random = new Random();
 
     public PaymentService(ILogger<PaymentService> logger)
     {
@@ -17,21 +16,28 @@ public class PaymentService : IPaymentService
 
     public async Task<bool> ProcessPaymentAsync(decimal amount, string paymentDetails)
     {
-        _logger.LogInformation("Processing payment for amount: {Amount}", amount);
+        _logger.LogInformation("Processing payment for amount: {Amount} via mock gateway", amount);
         
-        // Simulate external API call
+        // Simulate external API call (e.g., to Stripe or PayPal)
         await Task.Delay(1000);
 
-        // 90% success rate simulation
-        bool isSuccess = _random.Next(1, 101) <= 90;
-        
-        if (isSuccess)
+        if (amount <= 0)
         {
-            _logger.LogInformation("Payment processed successfully.");
-            return true;
+            _logger.LogWarning("Payment failed: Invalid amount.");
+            return false;
         }
 
-        _logger.LogWarning("Payment failed.");
-        return false;
+        // Simulate logic based on payment details
+        // For example, if the payment method contains "fail" or "decline", we mock a failed transaction
+        if (!string.IsNullOrWhiteSpace(paymentDetails) && 
+            (paymentDetails.Contains("fail", StringComparison.OrdinalIgnoreCase) || 
+             paymentDetails.Contains("decline", StringComparison.OrdinalIgnoreCase)))
+        {
+            _logger.LogWarning("Payment failed: Declined by mock gateway.");
+            return false;
+        }
+
+        _logger.LogInformation("Payment processed successfully through mock gateway.");
+        return true;
     }
 }

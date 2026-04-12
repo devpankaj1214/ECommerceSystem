@@ -15,6 +15,10 @@ export class OrderService {
     return this.http.post(`${this.apiUrl}/checkout`, { shippingAddress, paymentMethod });
   }
 
+  processPayment(orderId: number, paymentDetails: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/process-payment`, { orderId, paymentDetails });
+  }
+
   getOrderHistory(): Observable<Order[]> {
     return this.http.get<Order[]>(`${this.apiUrl}/history`);
   }

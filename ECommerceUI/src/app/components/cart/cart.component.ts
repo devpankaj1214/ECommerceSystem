@@ -97,13 +97,20 @@ export class CartComponent {
   onCheckout() {
     this.loading = true;
     this.orderService.checkout(this.shippingAddress, this.paymentMethod).subscribe({
-      next: () => {
-        this.notify.show('Order placed successfully!');
+      next: (res) => {
+        this.notify.show('Order created. Redirecting to payment gateway...', 'success');
         this.cartService.fetchCart();
-        this.router.navigate(['/orders']);
+        // Redirect to payment gateway with orderId and totalAmount
+        this.router.navigate(['/payment'], {
+          queryParams: {
+            orderId: res.orderId,
+            amount: res.totalAmount,
+            method: this.paymentMethod
+          }
+        });
       },
       error: () => {
-        this.notify.show('Failed to place order.', 'error');
+        this.notify.show('Failed to initiate order checkout.', 'error');
         this.loading = false;
       }
     });
